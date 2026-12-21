@@ -63,6 +63,11 @@ public partial class GameManager : MonoBehaviour
         cam = Camera.main;
         if (cam != null) camBasePos = cam.transform.position;
         EnsureRefs();
+        if (Hud != null)
+        {
+            Hud.ResumeClicked += ResumeFromPauseMenu;
+            Hud.ExitClicked += ExitGame;
+        }
     }
 
     /// <summary>Resolves the scene's single instances once; the scene is the composition root.</summary>
@@ -170,6 +175,9 @@ public partial class GameManager : MonoBehaviour
         StopAllCoroutines();
         isPaused = false;
         Time.timeScale = 1f;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        if (Hud != null) Hud.SetPauseMenuVisible(false);
         score = 0;
         lives = 3;
         wave = 1;
@@ -205,7 +213,7 @@ public partial class GameManager : MonoBehaviour
     private IEnumerator BannerFadeRoutine(int seq)
     {
         yield return new WaitForSeconds(1.4f);
-        if (seq == bannerSeq && Hud != null) Hud.ClearMessage();
+        if (seq == bannerSeq && !isPaused && Hud != null) Hud.ClearMessage();
     }
 
     private void UpdateHud()
@@ -225,11 +233,37 @@ public partial class GameManager : MonoBehaviour
         if (Player != null) Player.StopLaserFx();
         isPaused = !isPaused;
         Time.timeScale = isPaused ? 0f : 1f;
+
+        // While paused the player needs a usable mouse for the menu buttons;
+        // unlocking + showing the cursor also guarantees clicks reach the UI.
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+
         if (Hud != null)
         {
-            if (isPaused) Hud.ShowMessage("PAUSED", "ESC TO RESUME");
+            if (isPaused)
+            {
+                Hud.ShowMessage("PAUSED", "PRESS ESC OR CLICK A BUTTON");
+                Hud.SetPauseMenuVisible(true);
+            }
             else Hud.ClearMessage();
         }
+    }
+
+    /// <summary>Pause-menu Resume button: unpauses exactly like pressing Esc.</summary>
+    public void ResumeFromPauseMenu()
+    {
+        if (isPaused) TogglePause();
+    }
+
+    /// <summary>Pause-menu Exit button: quits the built game (stops Play Mode in the Editor).</summary>
+    public void ExitGame()
+    {
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
     }
 
     private void Update()

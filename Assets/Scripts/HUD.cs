@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -18,6 +19,13 @@ public class HUD : MonoBehaviour
     private GameObject bossRoot;
     private RectTransform bossFill;
     private Text bossNameText;
+    private GameObject pauseRoot;
+    private Font hudFont;
+
+    /// <summary>Raised when the pause menu's Resume button is clicked.</summary>
+    public event Action ResumeClicked;
+    /// <summary>Raised when the pause menu's Exit button is clicked.</summary>
+    public event Action ExitClicked;
 
     private void Awake()
     {
@@ -39,6 +47,7 @@ public class HUD : MonoBehaviour
         if (GetComponent<GraphicRaycaster>() == null) gameObject.AddComponent<GraphicRaycaster>();
 
         Font font = Font.CreateDynamicFontFromOSFont(new[] { "Arial", "Helvetica", "sans-serif" }, 42);
+        hudFont = font;
 
         scoreText = CreateText("ScoreText", font, 28, Color.white, TextAnchor.UpperLeft,
             new Vector2(0f, 1f), new Vector2(28f, -34f), new Vector2(480f, 60f));
@@ -87,6 +96,8 @@ public class HUD : MonoBehaviour
             new Vector2(0.5f, 0.64f), Vector2.zero, new Vector2(1200f, 110f));
         subMessageText = CreateText("SubMessageText", font, 23, new Color(0.85f, 0.95f, 1f), TextAnchor.MiddleCenter,
             new Vector2(0.5f, 0.53f), Vector2.zero, new Vector2(1200f, 70f));
+
+        BuildPauseMenu();
         ClearMessage();
     }
 
@@ -120,6 +131,95 @@ public class HUD : MonoBehaviour
         outline.effectColor = new Color(0f, 0f, 0f, 0.9f);
         outline.effectDistance = new Vector2(1.6f, -1.6f);
         return text;
+    }
+
+    /// <summary>
+    /// Builds the pause menu (dim overlay + Resume/Exit buttons) under the
+    /// PAUSED banner. Hidden until <see cref="SetPauseMenuVisible"/> shows it;
+    /// clicks raise <see cref="ResumeClicked"/> / <see cref="ExitClicked"/>.
+    /// </summary>
+    private void BuildPauseMenu()
+    {
+        pauseRoot = new GameObject("PauseMenu");
+        pauseRoot.transform.SetParent(transform, false);
+        RectTransform rt = pauseRoot.AddComponent<RectTransform>();
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
+
+        // Dim layer so the buttons stay readable over the frozen game.
+        GameObject dimGo = new("PauseDim");
+        dimGo.transform.SetParent(pauseRoot.transform, false);
+        RectTransform dimRt = dimGo.AddComponent<RectTransform>();
+        dimRt.anchorMin = Vector2.zero;
+        dimRt.anchorMax = Vector2.one;
+        dimRt.offsetMin = Vector2.zero;
+        dimRt.offsetMax = Vector2.zero;
+        Image dim = dimGo.AddComponent<Image>();
+        dim.color = new Color(0f, 0f, 0f, 0.45f);
+        dim.raycastTarget = false;
+
+        // Buttons sit below the sub-message line (anchor y 0.53).
+        CreatePauseButton("ResumeButton", "RESUME", new Vector2(0f, -78f),
+            new Color(0.10f, 0.22f, 0.14f, 0.95f), () => ResumeClicked?.Invoke());
+        CreatePauseButton("ExitButton", "EXIT", new Vector2(0f, -164f),
+            new Color(0.28f, 0.10f, 0.12f, 0.95f), () => ExitClicked?.Invoke());
+
+        pauseRoot.SetActive(false);
+    }
+
+    private void CreatePauseButton(string objName, string label, Vector2 anchoredPos, Color bgColor, Action onClick)
+    {
+        GameObject go = new(objName);
+        go.transform.SetParent(pauseRoot.transform, false);
+        RectTransform rt = go.AddComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0.5f, 0.53f);
+        rt.anchorMax = new Vector2(0.5f, 0.53f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = anchoredPos;
+        rt.sizeDelta = new Vector2(340f, 62f);
+
+        Image img = go.AddComponent<Image>();
+        img.color = bgColor;
+        img.raycastTarget = true;
+
+        Button btn = go.AddComponent<Button>();
+        btn.targetGraphic = img;
+        ColorBlock colors = btn.colors;
+        colors.normalColor = Color.white;
+        colors.highlightedColor = new Color(1.7f, 1.7f, 1.7f, 1f);
+        colors.pressedColor = new Color(0.65f, 0.65f, 0.65f, 1f);
+        btn.colors = colors;
+        btn.onClick.AddListener(() => onClick?.Invoke());
+
+        GameObject labelGo = new(objName + "Label");
+        labelGo.transform.SetParent(go.transform, false);
+        RectTransform labelRt = labelGo.AddComponent<RectTransform>();
+        labelRt.anchorMin = Vector2.zero;
+        labelRt.anchorMax = Vector2.one;
+        labelRt.offsetMin = Vector2.zero;
+        labelRt.offsetMax = Vector2.zero;
+        Text text = labelGo.AddComponent<Text>();
+        text.font = hudFont;
+        text.fontSize = 26;
+        text.fontStyle = FontStyle.Bold;
+        text.color = Color.white;
+        text.alignment = TextAnchor.MiddleCenter;
+        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
+        text.raycastTarget = false;
+        text.text = label;
+
+        Outline outline = labelGo.AddComponent<Outline>();
+        outline.effectColor = new Color(0f, 0f, 0f, 0.9f);
+        outline.effectDistance = new Vector2(1.6f, -1.6f);
+    }
+
+    public void SetPauseMenuVisible(bool visible)
+    {
+        if (pauseRoot != null && pauseRoot.activeSelf != visible)
+            pauseRoot.SetActive(visible);
     }
 
     public void SetScore(int score)
@@ -170,5 +270,6 @@ public class HUD : MonoBehaviour
     {
         if (messageText != null) messageText.text = string.Empty;
         if (subMessageText != null) subMessageText.text = string.Empty;
+        SetPauseMenuVisible(false);
     }
 }
