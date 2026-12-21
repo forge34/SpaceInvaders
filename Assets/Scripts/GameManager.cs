@@ -162,7 +162,7 @@ public partial class GameManager : MonoBehaviour
         if (Ufo != null) Ufo.gameObject.SetActive(false);
         DeactivateAllProjectiles();
         if (Hud != null)
-            Hud.ShowMessage(reason, $"SCORE {score}   ·   PRESS R TO PLAY AGAIN");
+            Hud.ShowMessage(reason, $"SCORE {score}   ·   PRESS R TO PLAY AGAIN   ·   Q QUIT");
     }
 
     private void StartGame()
@@ -219,6 +219,17 @@ public partial class GameManager : MonoBehaviour
             Player != null ? Player.ShotLevel : 1);
     }
 
+    /// <summary>Exits the game; in the Editor this stops Play Mode (Application.Quit is a no-op there).</summary>
+    private void QuitGame()
+    {
+        Time.timeScale = 1f;
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
+    }
+
     private void TogglePause()
     {
         if (State != StateType.Playing) return;
@@ -227,7 +238,7 @@ public partial class GameManager : MonoBehaviour
         Time.timeScale = isPaused ? 0f : 1f;
         if (Hud != null)
         {
-            if (isPaused) Hud.ShowMessage("PAUSED", "ESC TO RESUME");
+            if (isPaused) Hud.ShowMessage("PAUSED", "ESC RESUME   ·   Q QUIT");
             else Hud.ClearMessage();
         }
     }
@@ -241,6 +252,8 @@ public partial class GameManager : MonoBehaviour
                 TogglePause();
             if (keyboard.rKey.wasPressedThisFrame)
                 StartGame();
+            if (keyboard.qKey.wasPressedThisFrame && (isPaused || State == StateType.GameOver))
+                QuitGame();
         }
 
         if (trauma > 0.001f && Cam != null)
