@@ -194,8 +194,6 @@ public partial class GameManager : MonoBehaviour
     {
         Director.StartWave(wave);
         ScheduleUfo();
-        if (Player != null && Player.IsAlive)
-            Player.transform.position = new Vector3(0f, PlayerStartY, 0f);
         Director.Active = true;
         State = StateType.Playing;
         if (Hud != null) Hud.ShowMessage(bannerMain, bannerSub);
